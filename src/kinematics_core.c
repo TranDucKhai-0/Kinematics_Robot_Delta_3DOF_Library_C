@@ -29,8 +29,6 @@ static inline kinematics_point_t _Passive_Rotation(const kinematics_point_t *p_p
 
 
 kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self, const kinematics_point_t *p_point_target, kinematics_theta_t *p_theta_target){
-    if (!self || !p_point_target || !p_theta_target) return ERROR_INVALID_ARGUMENTS;
-
     const float RF2 = sqr(self->RF);
     const float RE2 = sqr(self->RE);
 
@@ -92,10 +90,7 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
     return ERROR_NONE;
 }
 
-kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self, const kinematics_theta_t *p_theta_target, kinematics_point_t *p_point_target){
-    // Kểm tra con trỏ null để bảo vệ bộ nhớ
-    if (!self || !p_theta_target || !p_point_target) return ERROR_INVALID_ARGUMENTS;
-    
+kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self, const kinematics_theta_t *p_theta_target, kinematics_point_t *p_point_target){  
     // Trích xuất các biến từ struct vào mảng để tận dụng vòng lặp
     const float theta_array[3] = {
         p_theta_target->theta_1,

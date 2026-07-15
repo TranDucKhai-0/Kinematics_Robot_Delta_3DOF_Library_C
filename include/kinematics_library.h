@@ -34,6 +34,14 @@ typedef struct {
     const int8_t ANGLE_ARM[3]; // Góc của các cánh tay trên (RF) trong hệ trục cục bộ
 } kinematics_robot_object_t;
 
+
+int Kinematics_Robot_Init(kinematics_robot_object_t *robot, float A, float RF, float RE, 
+                          float R_WORKSPACE, float Z_WORKSPACE_MAX, float Z_WORKSPACE_MIN);
+
+// API for User 
+kinematics_error_code_t Kinematics_Call_Inverse(const kinematics_robot_object_t *self, const kinematics_point_t *p_point_target, kinematics_theta_t *p_theta_target);
+kinematics_error_code_t Kinematics_Call_Forward(const kinematics_robot_object_t *self, const kinematics_theta_t *p_theta_target, kinematics_point_t *p_point_target);
+
 #ifdef __cplusplus
 }
 #endif

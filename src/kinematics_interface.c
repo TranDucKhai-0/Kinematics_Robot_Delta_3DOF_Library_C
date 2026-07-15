@@ -23,3 +23,37 @@ int Kinematics_Robot_Init(kinematics_robot_object_t *robot, float A, float RF, f
 
     return 0; // Trả về 0 nếu thành công
 }
+
+kinematics_error_code_t Kinematics_Call_Inverse(const kinematics_robot_object_t *self, const kinematics_point_t *p_point_target, kinematics_theta_t *p_theta_target) {
+    if (!self || !p_point_target || !p_theta_target) return ERROR_INVALID_ARGUMENTS;
+    
+    // Kiểm tra xem điểm mục tiêu có nằm trong không gian làm việc của robot hay không
+    float r_point_target = sqrtf(sqr(p_point_target->x) + sqr(p_point_target->y));
+    if (p_point_target->z > self->Z_WORKSPACE_MAX || p_point_target->z < self->Z_WORKSPACE_MIN || r_point_target > self->R_WORKSPACE) {
+        return ERROR_OUT_OF_WORKSPACE;
+    }
+
+    return Kinematics_Inverse(self, p_point_target, p_theta_target);
+}
+
+kinematics_error_code_t Kinematics_Call_Forward(const kinematics_robot_object_t *self, const kinematics_theta_t *p_theta_target, kinematics_point_t *p_point_target) {
+    if (!self || !p_theta_target || !p_point_target) return ERROR_INVALID_ARGUMENTS;
+
+    #if defined(KINEMATICS_ARM_DOWN)
+        if (p_theta_target->theta_1 > 0 || p_theta_target->theta_2 > 0 || p_theta_target->theta_3 > 0) {
+            return ERROR_OUT_OF_WORKSPACE;
+        }
+        else if (p_theta_target->theta_1 < -90 || p_theta_target->theta_2 < -90 || p_theta_target->theta_3 < -90) {
+            return ERROR_OUT_OF_WORKSPACE;
+        }
+    #elif defined(KINEMATICS_ARM_UP)
+        if (p_theta_target->theta_1 < 0 || p_theta_target->theta_2 < 0 || p_theta_target->theta_3 < 0) {
+            return ERROR_OUT_OF_WORKSPACE;
+        }
+        else if (p_theta_target->theta_1 > 90 || p_theta_target->theta_2 > 90 || p_theta_target->theta_3 > 90) {
+            return ERROR_OUT_OF_WORKSPACE;
+        }
+    #endif
+
+    return Kinematics_Forward(self, p_theta_target, p_point_target);
+}
