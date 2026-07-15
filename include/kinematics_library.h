@@ -26,6 +26,8 @@ typedef struct {
     float R_WORKSPACE; // Bán kính không gian làm việc của robot
     float Z_WORKSPACE_MAX; // Chiều cao không gian làm việc của robot
     float Z_WORKSPACE_MIN; // Chiều cao tối thiểu không gian làm việc của robot
+
+    const int8_t ANGLE_ARM[3] = {0, 120, -120}; // Góc của các cánh tay trên (RF) trong hệ trục cục bộ
 } kinematics_robot_object_t;
 
 #ifdef __cplusplus

@@ -1,6 +1,7 @@
 #include "kinematics_library.h"
 #include "error_code.h"
 #include <stdint.h>
+#include <math.h>
 
 // Xoay hệ tọa độ một góc phi (0, 120, -120) quanh trục Z
 // Dùng để đưa bài toán 3 cánh tay về bài toán 1 cánh tay cục bộ
@@ -37,7 +38,7 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
 
     for (int8_t i = 0; i < 3; i++)
     {
-        kinematics_point_t E_i_arm_i = _Passive_Rotation(p_point_target, _PHI[i]); // Xoay điểm Eo mục tiêu (End-effector) về hệ tọa độ local của cánh tay thứ i
+        kinematics_point_t E_i_arm_i = _Passive_Rotation(p_point_target, self->ANGLE_ARM[i]); // Xoay điểm Eo mục tiêu (End-effector) về hệ tọa độ local của cánh tay thứ i
 
         E_i_arm_i.x += self->A; // Tọa độ Ei tại từng cánh tay
 
@@ -112,7 +113,7 @@ kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self
 
         // Xoay hệ trục từng arm ngược về hệ global
         // Truyền _PHI[i] (giả sử _PHI là mảng toàn cục chứa 3 góc của trục)
-        j_global[i] = _Passive_Rotation(&j_local[i], -_PHI[i]); 
+        j_global[i] = _Passive_Rotation(&j_local[i], -self->ANGLE_ARM[i]); 
     }
 
     const float A1 = 2 * (j_global[0].x - j_global[1].x); 
