@@ -6,13 +6,15 @@
 extern "C" {
 #endif
 
+// Kiểm tra cờ biên dịch để  đảm bảo người dùng không chọn cả hai cấu hình cánh tay cùng lúc
+#if defined(KINEMATICS_ARM_UP) && defined(KINEMATICS_ARM_DOWN)
+    #error "Both KINEMATICS_ARM_UP and KINEMATICS_ARM_DOWN cannot be defined at the same time."
+#endif
+
 #if !defined(KINEMATICS_ARM_UP) && !defined(KINEMATICS_ARM_DOWN)
     #define KINEMATICS_ARM_DOWN
 #endif
 
-#ifndef sqr
-#define sqr(x) ((x) * (x))
-#endif
 
 /**
  * @brief Danh sách mã lỗi của thư viện.
@@ -55,8 +57,6 @@ typedef struct {
     float R_WORKSPACE;     /**< Bán kính hình trụ giới hạn không gian làm việc tối đa [mm] */
     float Z_WORKSPACE_MAX; /**< Giới hạn chiều cao Z tối đa [mm] */
     float Z_WORKSPACE_MIN; /**< Giới hạn chiều cao Z tối thiểu [mm] */
-    
-    const int8_t ANGLE_ARM[3]; /**< Các góc bố trí cánh tay trên trục cục bộ (mặc định: 0, 120, -120 độ) */
 } kinematics_robot_object_t;
 
 

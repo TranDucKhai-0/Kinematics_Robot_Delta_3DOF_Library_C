@@ -3,12 +3,38 @@
 #include <stdint.h>
 #include <math.h>
 
+#define KINEMATICS_PI 3.1415926535f
+
 static inline float rad2deg(float r) {
-    return r * 180.0f / M_PI;
+    return r * 180.0f / KINEMATICS_PI;
 }
 
 static inline float deg2rad(float r) {
-    return r * M_PI / 180.0f;
+    return r * KINEMATICS_PI / 180.0f;
+}
+
+static void _kinematics_sincosf(float angle, float *sin_out, float *cos_out) {
+    // Chuẩn hóa góc về khoảng [-PI, PI] để thuật toán Taylor đạt độ chính xác cao nhất
+    while (angle > KINEMATICS_PI)  angle -= 2.0f * KINEMATICS_PI;
+    while (angle < -KINEMATICS_PI) angle += 2.0f * KINEMATICS_PI;
+
+    // Tính toán các lũy thừa của góc phục vụ cho chuỗi Taylor
+    float x = angle;
+    float x2 = x * x;
+    float x3 = x2 * x;
+    float x5 = x3 * x2;
+    float x7 = x5 * x2;
+
+    float x4 = x2 * x2;
+    float x6 = x4 * x2;
+
+    // Khai triển chuỗi Taylor cho Sin
+    // sin(x) = x - x^3/3! + x^5/5! - x^7/7!
+    *sin_out = x - (x3 / 6.0f) + (x5 / 120.0f) - (x7 / 5040.0f);
+
+    // Khai triển chuỗi Taylor cho Cos
+    // cos(x) = 1 - x^2/2! + x^4/4! - x^6/6!
+    *cos_out = 1.0f - (x2 / 2.0f) + (x4 / 24.0f) - (x6 / 720.0f);
 }
 
 const static int8_t _ANGLE_ARM[3] = {0, 120, -120}; // Góc của từng cánh tay so với trục X (theo chiều kim đồng hồ)
@@ -53,14 +79,14 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
         const float d = sqrtf(sqr(E_i_arm_i.x - self->A) + sqr(E_i_arm_i.z));
         // Kiểm tra khoảng cách hợp lệ (tránh chia cho 0)
         if (d < 1e-6f)
-            return ERROR_DIVIDE_BY_ZERO;
+            return KINEMATICS_ERROR_DIVIDE_BY_ZERO;
 
         // Tính toán giao điểm giữa hình cầu (cánh tay dưới re) và vòng tròn (cánh tay trên rf)
         const float p = (RF2 - RE2 + sqr(E_i_arm_i.y) + sqr(d)) / (2 * d);
         
         // check
         if ((p > self->RF) || (p < 0))
-            return ERROR_OUT_OF_WORKSPACE;
+            return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
 
         float diff_sq = RF2 - sqr(p);
         if (diff_sq < 0.0f)
@@ -68,7 +94,7 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
             if (diff_sq > -1e-6f) // Nếu sai số âm rất nhỏ do số thực, coi như bằng 0
                 diff_sq = 0.0f;
             else
-                return ERROR_OUT_OF_WORKSPACE;
+                return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
         }
         const float H = sqrtf(diff_sq);
 
@@ -96,19 +122,19 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
             else if ((j[1].x >= self->A) && (j[1].z <= 0))
                 *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
             else
-                return ERROR_OUT_OF_WORKSPACE;
+                return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
         #elif defined(KINEMATICS_ARM_UP)
             if ((j[0].x >= self->A) && (j[0].z >= 0))
                 *theta_future[i] = atan2f(j[0].z, j[0].x - self->A);
             else if ((j[1].x >= self->A) && (j[1].z >= 0))
                 *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
             else
-                return ERROR_OUT_OF_WORKSPACE;
+                return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
         #endif
 
         *theta_future[i] = rad2deg(*theta_future[i]); // Chuyển đổi từ radian sang độ
     }
-    return ERROR_NONE;
+    return KINEMATICS_ERROR_NONE;
 }
 
 kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self, const kinematics_theta_t *p_theta_target, kinematics_point_t *p_point_target){  
@@ -127,8 +153,8 @@ kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self
     for (int8_t i = 0; i < 3; i++) {
         float sin_val, cos_val; 
         
-        // Dùng sincosf để tối ưu hiệu suất, hoặc thay bằng sinf()/cosf() nếu compiler không hỗ trợ
-        sincosf(theta_array[i], &sin_val, &cos_val);
+        // Dùng sincosf để tối ưu hiệu suất
+        _kinematics_sincosf(theta_array[i], &sin_val, &cos_val);
 
         j_local[i].x = self->RF * cos_val;
         j_local[i].y = 0.0f;
@@ -152,7 +178,7 @@ kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self
     const float denom = A1 * B2 - A2 * B1;
     // Kiểm tra mẫu số (tránh chia cho 0)
     if (fabsf(denom) < 1e-6f)
-        return ERROR_DIVIDE_BY_ZERO;
+        return KINEMATICS_ERROR_DIVIDE_BY_ZERO;
 
     const float A = (-D1 * B2 + D2 * B1) / denom;
     const float C = (A1 * D2 - A2 * D1) / denom;
@@ -167,7 +193,7 @@ kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self
 
     const float delta = sqr(c) - 4 * b * d;
     if (delta < 0)
-        return ERROR_OUT_OF_WORKSPACE;
+        return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
 
      // Chọn nghiệm z tùy theo cờ biên dịch loại cánh tay
     #if defined(KINEMATICS_ARM_DOWN)
@@ -182,5 +208,5 @@ kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self
     p_point_target->y = C + D * z0;
     p_point_target->z = z0;
 
-    return ERROR_NONE;
+    return KINEMATICS_ERROR_NONE;
 }
