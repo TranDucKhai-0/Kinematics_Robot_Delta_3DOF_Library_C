@@ -39,7 +39,7 @@ typedef struct {
 
 /**
  * @brief Cấu trúc dữ liệu lưu trữ 3 góc khớp xoay (khớp chủ động).
- * Units: Radian.
+ * Units: Degree.
  */
 typedef struct {
     float theta_1; /**< Góc khớp của cánh tay 1 */
