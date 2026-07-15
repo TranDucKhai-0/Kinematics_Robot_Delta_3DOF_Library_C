@@ -1,0 +1,16 @@
+# Compilation binaries
+main_demo
+demo
+
+# Build directories
+build/
+
+# Object files and libraries
+*.o
+*.a
+*.so
+
+# IDE configurations
+.vscode/
+.idea/
+.DS_Store

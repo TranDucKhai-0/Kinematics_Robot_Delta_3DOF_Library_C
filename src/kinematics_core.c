@@ -1,22 +1,25 @@
-#include "kinematics_API_private.h"
 #include "kinematics_library.h"
+#include "kinematics_API_private.h"
 #include <stdint.h>
 #include <math.h>
 
 #define KINEMATICS_PI 3.1415926535f
 
-static inline float rad2deg(float r) {
+static inline float rad2deg(float r)
+{
     return r * 180.0f / KINEMATICS_PI;
 }
 
-static inline float deg2rad(float r) {
+static inline float deg2rad(float r)
+{
     return r * KINEMATICS_PI / 180.0f;
 }
 
 static void _kinematics_sincosf(float angle, float *sin_out, float *cos_out) {
-    // Chuẩn hóa góc về khoảng [-PI, PI] để thuật toán Taylor đạt độ chính xác cao nhất
-    while (angle > KINEMATICS_PI)  angle -= 2.0f * KINEMATICS_PI;
-    while (angle < -KINEMATICS_PI) angle += 2.0f * KINEMATICS_PI;
+    // Sử dụng fmodf để chuẩn hóa nhanh và an toàn tuyệt đối với vô cùng (Infinity)
+    angle = fmodf(angle, 2.0f * KINEMATICS_PI);
+    if (angle > KINEMATICS_PI)       angle -= 2.0f * KINEMATICS_PI;
+    else if (angle < -KINEMATICS_PI) angle += 2.0f * KINEMATICS_PI;
 
     // Tính toán các lũy thừa của góc phục vụ cho chuỗi Taylor
     float x = angle;
@@ -48,9 +51,9 @@ static inline kinematics_point_t _Passive_Rotation(const kinematics_point_t *p_p
     {
         return *p_point;
     }
- 
-    static const float _c = -0.5f;                       // cos(+-120)
-    static const float _s_abs = 0.86602540378f;          // sin(120) = sqrt(3)/2
+
+    static const float _c = -0.5f;              // cos(+-120)
+    static const float _s_abs = 0.86602540378f; // sin(120) = sqrt(3)/2
 
     kinematics_point_t p_point_new;
 
@@ -63,8 +66,10 @@ static inline kinematics_point_t _Passive_Rotation(const kinematics_point_t *p_p
     return p_point_new;
 }
 
-
-kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self, const kinematics_point_t *p_point_target, kinematics_theta_t *p_theta_target){
+kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self, 
+                                            const kinematics_point_t *p_point_target, 
+                                            kinematics_theta_t *p_theta_target)
+{
     const float RF2 = sqr(self->RF);
     const float RE2 = sqr(self->RE);
 
@@ -83,7 +88,7 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
 
         // Tính toán giao điểm giữa hình cầu (cánh tay dưới re) và vòng tròn (cánh tay trên rf)
         const float p = (RF2 - RE2 + sqr(E_i_arm_i.y) + sqr(d)) / (2 * d);
-        
+
         // check
         if ((p > self->RF) || (p < 0))
             return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
@@ -99,8 +104,8 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
         const float H = sqrtf(diff_sq);
 
         const kinematics_point_t P_i = {self->A + p * (E_i_arm_i.x - self->A) / d,
-                                0.0f,
-                                p * (E_i_arm_i.z) / d};
+                                        0.0f,
+                                        p * (E_i_arm_i.z) / d};
 
         // Vector vuông góc để tìm 2 nghiệm giao điểm
         const float vector[2] = {-E_i_arm_i.z, E_i_arm_i.x - self->A};
@@ -115,44 +120,47 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
         j[1].y = 0.0f;
         j[1].z = P_i.z - (H / d) * vector[1]; // z2
 
-        // chọn nghiệm thỏa điều kiện (x >= A) và (z <= 0) hoặc (z >= 0) tùy thuộc vào cấu hình cánh tay
-        #if defined(KINEMATICS_ARM_DOWN)
-            if ((j[0].x >= self->A) && (j[0].z <= 0))
-                *theta_future[i] = atan2f(j[0].z, j[0].x - self->A);
-            else if ((j[1].x >= self->A) && (j[1].z <= 0))
-                *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
-            else
-                return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
-        #elif defined(KINEMATICS_ARM_UP)
-            if ((j[0].x >= self->A) && (j[0].z >= 0))
-                *theta_future[i] = atan2f(j[0].z, j[0].x - self->A);
-            else if ((j[1].x >= self->A) && (j[1].z >= 0))
-                *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
-            else
-                return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
-        #endif
+// chọn nghiệm thỏa điều kiện (x >= A) và (z <= 0) hoặc (z >= 0) tùy thuộc vào cấu hình cánh tay
+#if defined(KINEMATICS_ARM_DOWN)
+        if ((j[0].x >= self->A) && (j[0].z <= 0))
+            *theta_future[i] = atan2f(j[0].z, j[0].x - self->A);
+        else if ((j[1].x >= self->A) && (j[1].z <= 0))
+            *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
+        else
+            return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+#elif defined(KINEMATICS_ARM_UP)
+        if ((j[0].x >= self->A) && (j[0].z >= 0))
+            *theta_future[i] = atan2f(j[0].z, j[0].x - self->A);
+        else if ((j[1].x >= self->A) && (j[1].z >= 0))
+            *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
+        else
+            return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+#endif
 
         *theta_future[i] = rad2deg(*theta_future[i]); // Chuyển đổi từ radian sang độ
     }
     return KINEMATICS_ERROR_NONE;
 }
 
-kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self, const kinematics_theta_t *p_theta_target, kinematics_point_t *p_point_target){  
+kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self, 
+                                            const kinematics_theta_t *p_theta_target, 
+                                            kinematics_point_t *p_point_target)
+{
     // Trích xuất các biến từ struct vào mảng để tận dụng vòng lặp
     const float theta_array[3] = {
         deg2rad(p_theta_target->theta_1),
         deg2rad(p_theta_target->theta_2),
-        deg2rad(p_theta_target->theta_3)
-    };
-    
+        deg2rad(p_theta_target->theta_3)};
+
     // biến chứa tọa độ của các khớp nối trong hệ trục cục bộ và global
     kinematics_point_t j_local[3];
     kinematics_point_t j_global[3];
 
     // Tính vị trí của các khớp nối trong hệ trục cục bộ của từng arm
-    for (int8_t i = 0; i < 3; i++) {
-        float sin_val, cos_val; 
-        
+    for (int8_t i = 0; i < 3; i++)
+    {
+        float sin_val, cos_val;
+
         // Dùng sincosf để tối ưu hiệu suất
         _kinematics_sincosf(theta_array[i], &sin_val, &cos_val);
 
@@ -162,17 +170,17 @@ kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self
 
         // Xoay hệ trục từng arm ngược về hệ global
         // Truyền _PHI[i] (giả sử _PHI là mảng toàn cục chứa 3 góc của trục)
-        j_global[i] = _Passive_Rotation(&j_local[i], -_ANGLE_ARM[i]); 
+        j_global[i] = _Passive_Rotation(&j_local[i], -_ANGLE_ARM[i]);
     }
 
-    const float A1 = 2 * (j_global[0].x - j_global[1].x); 
-    const float B1 = 2 * (j_global[1].y);                  
-    const float C1 = 2 * (j_global[0].z - j_global[1].z); 
+    const float A1 = 2 * (j_global[0].x - j_global[1].x);
+    const float B1 = 2 * (j_global[1].y);
+    const float C1 = 2 * (j_global[0].z - j_global[1].z);
     const float D1 = sqr(j_global[0].x) - sqr(j_global[1].x) - sqr(j_global[1].y) + sqr(j_global[0].z) - sqr(j_global[1].z);
 
-    const float A2 = 2 * (j_global[0].x - j_global[2].x); 
-    const float B2 = 2 * (j_global[2].y);                  
-    const float C2 = 2 * (j_global[0].z - j_global[2].z); 
+    const float A2 = 2 * (j_global[0].x - j_global[2].x);
+    const float B2 = 2 * (j_global[2].y);
+    const float C2 = 2 * (j_global[0].z - j_global[2].z);
     const float D2 = sqr(j_global[0].x) - sqr(j_global[2].x) - sqr(j_global[2].y) + sqr(j_global[0].z) - sqr(j_global[2].z);
 
     const float denom = A1 * B2 - A2 * B1;
@@ -195,14 +203,14 @@ kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self
     if (delta < 0)
         return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
 
-     // Chọn nghiệm z tùy theo cờ biên dịch loại cánh tay
-    #if defined(KINEMATICS_ARM_DOWN)
-        // Chọn nghiệm z thấp hơn (Robot Delta hướng xuống)
-        const float z0 = fminf((-c + sqrtf(delta)) / (2 * b), (-c - sqrtf(delta)) / (2 * b));
-    #elif defined(KINEMATICS_ARM_UP)
-        // Chọn nghiệm z cao hơn (Robot Delta hướng lên)
-        const float z0 = fmaxf((-c + sqrtf(delta)) / (2 * b), (-c - sqrtf(delta)) / (2 * b));
-    #endif
+    // Chọn nghiệm z tùy theo cờ biên dịch loại cánh tay
+#if defined(KINEMATICS_ARM_DOWN)
+    // Chọn nghiệm z thấp hơn (Robot Delta hướng xuống)
+    const float z0 = fminf((-c + sqrtf(delta)) / (2 * b), (-c - sqrtf(delta)) / (2 * b));
+#elif defined(KINEMATICS_ARM_UP)
+    // Chọn nghiệm z cao hơn (Robot Delta hướng lên)
+    const float z0 = fmaxf((-c + sqrtf(delta)) / (2 * b), (-c - sqrtf(delta)) / (2 * b));
+#endif
 
     p_point_target->x = A + B * z0;
     p_point_target->y = C + D * z0;
