@@ -1,5 +1,5 @@
 #include "kinematics_library.h"
-#include "error_code.h"
+#include "kinematics_API_private.h"
 #include <stdint.h>
 
 
@@ -17,9 +17,6 @@ int Kinematics_Robot_Init(kinematics_robot_object_t *robot, float A, float RF, f
     robot->R_WORKSPACE = R_WORKSPACE;
     robot->Z_WORKSPACE_MAX = Z_WORKSPACE_MAX;
     robot->Z_WORKSPACE_MIN = Z_WORKSPACE_MIN;
-
-    const int8_t ANGLE_ARM[3] = {0, 120, -120}; // Góc của các cánh tay trên (RF) trong hệ trục cục bộ
-    robot->ANGLE_ARM = ANGLE_ARM;
 
     return 0; // Trả về 0 nếu thành công
 }

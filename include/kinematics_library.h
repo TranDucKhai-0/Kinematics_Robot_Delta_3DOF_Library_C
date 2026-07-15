@@ -10,6 +10,19 @@ extern "C" {
     #define KINEMATICS_ARM_DOWN
 #endif
 
+#ifndef sqr
+#define sqr(x) ((x) * (x))
+#endif
+
+typedef enum
+{
+    ERROR_NONE = 0,          // không có lỗi
+    ERROR_INVALID_ARGUMENTS, // đối số không hợp lệ
+    ERROR_OUT_OF_WORKSPACE,  // điểm mục tiêu nằm ngoài không gian làm việc của robot
+    ERROR_DIVIDE_BY_ZERO,    // chia cho zero
+    ERROR_UNKNOWN            // lỗi không xác định
+} kinematics_error_code_t;
+
 typedef struct {
     float x;
     float y;
@@ -30,8 +43,6 @@ typedef struct {
     float R_WORKSPACE; // Bán kính không gian làm việc của robot
     float Z_WORKSPACE_MAX; // Chiều cao không gian làm việc của robot
     float Z_WORKSPACE_MIN; // Chiều cao tối thiểu không gian làm việc của robot
-
-    const int8_t ANGLE_ARM[3]; // Góc của các cánh tay trên (RF) trong hệ trục cục bộ
 } kinematics_robot_object_t;
 
 
