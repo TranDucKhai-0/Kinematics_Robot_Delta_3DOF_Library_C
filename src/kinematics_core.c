@@ -3,6 +3,14 @@
 #include <stdint.h>
 #include <math.h>
 
+static inline float rad2deg(float r) {
+    return r * 180.0f / M_PI;
+}
+
+static inline float deg2rad(float r) {
+    return r * M_PI / 180.0f;
+}
+
 const static int8_t _ANGLE_ARM[3] = {0, 120, -120}; // Góc của từng cánh tay so với trục X (theo chiều kim đồng hồ)
 
 // Xoay hệ tọa độ một góc phi (0, 120, -120) quanh trục Z
@@ -97,6 +105,8 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
             else
                 return ERROR_OUT_OF_WORKSPACE;
         #endif
+
+        *theta_future[i] = rad2deg(*theta_future[i]); // Chuyển đổi từ radian sang độ
     }
     return ERROR_NONE;
 }
@@ -104,9 +114,9 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
 kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self, const kinematics_theta_t *p_theta_target, kinematics_point_t *p_point_target){  
     // Trích xuất các biến từ struct vào mảng để tận dụng vòng lặp
     const float theta_array[3] = {
-        p_theta_target->theta_1,
-        p_theta_target->theta_2,
-        p_theta_target->theta_3
+        deg2rad(p_theta_target->theta_1),
+        deg2rad(p_theta_target->theta_2),
+        deg2rad(p_theta_target->theta_3)
     };
     
     // biến chứa tọa độ của các khớp nối trong hệ trục cục bộ và global
