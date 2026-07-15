@@ -6,7 +6,27 @@
 extern "C" {
 #endif
 
+typedef struct {
+    float x;
+    float y;
+    float z;
+} kinematics_point_t;
 
+typedef struct {
+    float theta_1;
+    float theta_2;
+    float theta_3;
+} kinematics_theta_t;
+
+typedef struct {
+    float A;  // Khoảng cách từ tâm đến trục của cánh tay trên (RF)
+    float RF; // Chiều dài cánh tay trên
+    float RE; // Chiều dài cánh tay dưới
+
+    float R_WORKSPACE; // Bán kính không gian làm việc của robot
+    float Z_WORKSPACE_MAX; // Chiều cao không gian làm việc của robot
+    float Z_WORKSPACE_MIN; // Chiều cao tối thiểu không gian làm việc của robot
+} kinematics_robot_object_t;
 
 #ifdef __cplusplus
 }
