@@ -54,12 +54,19 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
         if ((p > self->RF) || (p < 0))
             return ERROR_OUT_OF_WORKSPACE;
 
-        const float H = sqrtf(RF2 - sqr(p));
+        float diff_sq = RF2 - sqr(p);
+        if (diff_sq < 0.0f)
+        {
+            if (diff_sq > -1e-6f) // Nếu sai số âm rất nhỏ do số thực, coi như bằng 0
+                diff_sq = 0.0f;
+            else
+                return ERROR_OUT_OF_WORKSPACE;
+        }
+        const float H = sqrtf(diff_sq);
 
         const kinematics_point_t P_i = {self->A + p * (E_i_arm_i.x - self->A) / d,
                                 0.0f,
-                                p * (E_i_arm_i.z) / d,
-                                0};
+                                p * (E_i_arm_i.z) / d};
 
         // Vector vuông góc để tìm 2 nghiệm giao điểm
         const float vector[2] = {-E_i_arm_i.z, E_i_arm_i.x - self->A};
@@ -67,9 +74,11 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
         kinematics_point_t j[2];
 
         j[0].x = P_i.x + (H / d) * vector[0]; // x1
+        j[0].y = 0.0f;
         j[0].z = P_i.z + (H / d) * vector[1]; // z1
 
         j[1].x = P_i.x - (H / d) * vector[0]; // x2
+        j[1].y = 0.0f;
         j[1].z = P_i.z - (H / d) * vector[1]; // z2
 
         // chọn nghiệm thỏa điều kiện (x >= A) và (z <= 0) hoặc (z >= 0) tùy thuộc vào cấu hình cánh tay

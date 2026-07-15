@@ -1,6 +1,8 @@
 #include "kinematics_library.h"
 #include "kinematics_API_private.h"
 #include <stdint.h>
+#include <math.h>
+#include <stddef.h>
 
 
 // Trả về int để báo lỗi (thành công = 0, lỗi = -1)
@@ -9,7 +11,9 @@ int Kinematics_Robot_Init(kinematics_robot_object_t *robot, float A, float RF, f
     if (robot == NULL) return -1; // Bảo vệ: Nếu con trỏ NULL thì không làm gì cả
 
     // Kiểm tra tính hợp lệ của tham số (ví dụ: RF phải > 0)
-    if (RF <= 0 || RE <= 0) return -2;
+    if (RF <= 0.0f || RE <= 0.0f) return -2;
+    if (Z_WORKSPACE_MAX <= Z_WORKSPACE_MIN) return -3;
+    if (A <= 0.0f) return -4;
 
     robot->A = A;
     robot->RF = RF;
