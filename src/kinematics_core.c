@@ -72,15 +72,22 @@ kinematics_error_code_t Kinematics_Inverse(const kinematics_robot_object_t *self
         j[1].x = P_i.x - (H / d) * vector[0]; // x2
         j[1].z = P_i.z - (H / d) * vector[1]; // z2
 
-        // chọn nghiệm thỏa điều kiện
-        if ((j[0].x >= self->A) && (j[0].z <= 0))
-            *theta_future[i] = atan2f(j[0].z, j[0].x - self->A);
-
-        else if ((j[1].x >= self->A) && (j[1].z <= 0))
-            *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
-
-        else
-            return ERROR_OUT_OF_WORKSPACE;
+        // chọn nghiệm thỏa điều kiện (x >= A) và (z <= 0) hoặc (z >= 0) tùy thuộc vào cấu hình cánh tay
+        #if defined(KINEMATICS_ARM_DOWN)
+            if ((j[0].x >= self->A) && (j[0].z <= 0))
+                *theta_future[i] = atan2f(j[0].z, j[0].x - self->A);
+            else if ((j[1].x >= self->A) && (j[1].z <= 0))
+                *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
+            else
+                return ERROR_OUT_OF_WORKSPACE;
+        #elif defined(KINEMATICS_ARM_UP)
+            if ((j[0].x >= self->A) && (j[0].z >= 0))
+                *theta_future[i] = atan2f(j[0].z, j[0].x - self->A);
+            else if ((j[1].x >= self->A) && (j[1].z >= 0))
+                *theta_future[i] = atan2f(j[1].z, j[1].x - self->A);
+            else
+                return ERROR_OUT_OF_WORKSPACE;
+        #endif
     }
     return ERROR_NONE;
 }
@@ -146,8 +153,14 @@ kinematics_error_code_t Kinematics_Forward(const kinematics_robot_object_t *self
     if (delta < 0)
         return ERROR_OUT_OF_WORKSPACE;
 
-    // Chọn nghiệm z thấp hơn (Robot Delta hướng xuống)
-    const float z0 = fminf((-c + sqrtf(delta)) / (2 * b), (-c - sqrtf(delta)) / (2 * b));
+     // Chọn nghiệm z tùy theo cờ biên dịch loại cánh tay
+    #if defined(KINEMATICS_ARM_DOWN)
+        // Chọn nghiệm z thấp hơn (Robot Delta hướng xuống)
+        const float z0 = fminf((-c + sqrtf(delta)) / (2 * b), (-c - sqrtf(delta)) / (2 * b));
+    #elif defined(KINEMATICS_ARM_UP)
+        // Chọn nghiệm z cao hơn (Robot Delta hướng lên)
+        const float z0 = fmaxf((-c + sqrtf(delta)) / (2 * b), (-c - sqrtf(delta)) / (2 * b));
+    #endif
 
     p_point_target->x = A + B * z0;
     p_point_target->y = C + D * z0;
