@@ -99,3 +99,8 @@ kinematics_error_code_t Kinematics_Call_Forward(
     kinematics_point_t *p_point_target
 );
 - Trả về KINEMATICS_ERROR_NONE (0) nếu thành công.
+
+------------------------------------------------------------------------
+6. BẢN QUYỀN VÀ GIẤY PHÉP (LICENSE)
+------------------------------------------------------------------------
+Dự án được phát hành theo giấy phép **MIT License**. Bạn có quyền sử dụng, sửa đổi và phân phối thư viện này miễn phí, kể cả trong các ứng dụng thương mại, với điều kiện đính kèm thông tin bản quyền gốc. Xem chi tiết tại tệp [LICENSE](LICENSE).
