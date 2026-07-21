@@ -100,6 +100,10 @@ kinematics_error_code_t Kinematics_Call_Forward(
 );
 - Trả về KINEMATICS_ERROR_NONE (0) nếu thành công.
 
+4. Nguyên lý hoạt động
+------------------------------------------------------
+Bạn có thể đọc nguyên lý hoạt động của các hàm động học chi tiết hơn ở Chương 2 docs/Final_Trần Đức Khải_Nghiên Cứu Và Thiết Kế Robot Song Song Delta 3DOF.pdf
+
 ------------------------------------------------------------------------
 6. BẢN QUYỀN VÀ GIẤY PHÉP (LICENSE)
 ------------------------------------------------------------------------
