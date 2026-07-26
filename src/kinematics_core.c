@@ -40,7 +40,7 @@ static void _kinematics_sincosf(float angle, float *sin_out, float *cos_out) {
     *cos_out = 1.0f - (x2 / 2.0f) + (x4 / 24.0f) - (x6 / 720.0f);
 }
 
-const static int8_t _ANGLE_ARM[3] = {0, 120, -120}; // Góc của từng cánh tay so với trục X (theo chiều kim đồng hồ)
+static const int8_t _ANGLE_ARM[3] = {0, 120, -120}; // Góc của từng cánh tay so với trục X (theo chiều kim đồng hồ)
 
 // Xoay hệ tọa độ một góc phi (0, 120, -120) quanh trục Z
 // Dùng để đưa bài toán 3 cánh tay về bài toán 1 cánh tay cục bộ

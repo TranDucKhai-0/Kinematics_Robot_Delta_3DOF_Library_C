@@ -10,8 +10,7 @@ Thư viện C tinh gọn này cung cấp các tính toán Động học Thuận 
 - include/              : Thư mục chứa tệp header công khai.
   └── kinematics_library.h : Header chính cần khai báo trong code của bạn.
 - src/                  : Thư mục chứa mã nguồn triển khai lõi.
-  ├── include/
-  │   └── kinematics_API_private.h : Các khai báo hàm nội bộ của thư viện.
+  ├── kinematics_API_private.h : Các khai báo hàm nội bộ của thư viện.
   ├── kinematics_core.c        : Các phương trình thuật toán FK/IK cốt lõi.
   └── kinematics_interface.c   : Giao diện kiểm tra vùng làm việc và tham số.
 - examples/             : Thư mục chứa các chương trình mẫu.
@@ -43,7 +42,7 @@ A. Biên dịch thủ công bằng lệnh GCC (Linux / macOS / MinGW):
 ------------------------------------------------------------------------
 Để biên dịch chương trình ví dụ `examples/main.c` cùng thư viện:
 
-$ gcc -Iinclude -Isrc/include src/kinematics_core.c src/kinematics_interface.c examples/main.c -lm -o main_demo
+$ gcc -Iinclude -Isrc src/kinematics_core.c src/kinematics_interface.c examples/main.c -lm -o main_demo
 
 Sau đó chạy chương trình:
 $ ./main_demo

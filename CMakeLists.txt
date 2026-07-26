@@ -17,7 +17,7 @@ target_include_directories(kinematics_delta PUBLIC
     $<INSTALL_INTERFACE:include>
 )
 target_include_directories(kinematics_delta PRIVATE 
-    src/include
+    src
 )
 
 # Liên kết với thư viện toán học libm (bắt buộc đối với GCC/Linux)
@@ -26,5 +26,5 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # Cấu hình xây dựng dự án ví dụ (demo)
-add_executable(demo examples/demo.c)
+add_executable(demo examples/main.c)
 target_link_libraries(demo PRIVATE kinematics_delta)
