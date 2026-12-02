@@ -2,13 +2,12 @@
          THƯ VIỆN ĐỘNG HỌC ROBOT DELTA 3-DOF (NGÔN NGỮ C)
 ========================================================================
 
-Thư viện C99 tinh gọn, không cấp phát động (`malloc`), không biến trạng
-thái toàn cục, cung cấp Động học Thuận (Forward Kinematics - FK) và Động
+Thư viện C99, cung cấp Động học Thuận (Forward Kinematics - FK) và Động
 học Nghịch (Inverse Kinematics - IK) cho Robot Delta 3 bậc tự do (3-DOF).
 Phù hợp cho cả hệ thống nhúng (STM32, Arduino, ESP32) lẫn máy tính (PC).
 
 ------------------------------------------------------------------------
-1. CẤU TRÚC THƯ MỤC DỰ ÁN
+CẤU TRÚC THƯ MỤC DỰ ÁN
 ------------------------------------------------------------------------
 - include/
   └── kinematics_delta_3dof.h  : Header công khai của thư viện.
@@ -24,29 +23,27 @@ Phù hợp cho cả hệ thống nhúng (STM32, Arduino, ESP32) lẫn máy tính
 - CMakeLists.txt               : Cấu hình build CMake chuẩn.
 
 ------------------------------------------------------------------------
-2. CỜ BIÊN DỊCH TÙY CHỌN (COMPILE-TIME FLAGS)
+CỜ BIÊN DỊCH TÙY CHỌN (COMPILE-TIME FLAGS)
 ------------------------------------------------------------------------
 - Mặc định: thư viện dùng `float` (`kinematics_float_t = float`), tối ưu
-  cho MCU có FPU đơn (sai số khép vòng IK -> FK cỡ `1e-5` ~ `1e-4` mm).
+  cho MCU có FPU đơn (sai số khép vòng IK -> FK cỡ `1e-3` ~ `1e-4` mm).
 - `KINEMATICS_USE_DOUBLE`: định nghĩa cờ này khi muốn tính bằng `double`
-  (`kinematics_float_t = double`, sai số khép vòng cỡ `1e-13` mm).
+  (`kinematics_float_t = double`, sai số khép vòng cỡ `1e-12` mm).
 
 * Lưu ý: Cờ `KINEMATICS_USE_DOUBLE` phải được định nghĩa **đồng nhất**
 cho cả file nguồn thư viện (`src/kinematics_core.c`) và mã nguồn gọi
 thư viện để khớp kiểu `kinematics_float_t`.
 
 ------------------------------------------------------------------------
-3. LƯU Ý HÌNH HỌC
+LƯU Ý HÌNH HỌC
 ------------------------------------------------------------------------
 - Tham số hình học yêu cầu: `A >= 0`, `B >= 0`, `RF > 0`, `RE > 0`, `A >= B`.
   Trong đó `A` là bán kính từ tâm đế tĩnh tới khớp xoay chủ động, `B` là
   bán kính từ tâm đế động tới khớp cầu thụ động.
-- Hàm FK hiện đang tối ưu cho cấu hình `A = B` và chọn nghiệm thấp hơn
-  (cấu hình Delta hướng xuống). Khi góc khớp dương quá lớn (`θ` > ~45–60°),
-  vùng gần mặt phẳng trên có thể xuất hiện nghiệm đối xứng.
+- Khuyến nghị nên thiết kế cơ khí `A = B` để đạt sai số giữa IK và FK thấp nhất
 
 ------------------------------------------------------------------------
-4. HƯỚNG DẪN BIÊN DỊCH VÀ TÍCH HỢP
+HƯỚNG DẪN BIÊN DỊCH VÀ TÍCH HỢP
 ------------------------------------------------------------------------
 
 A. Biên dịch thủ công bằng GCC (Linux / macOS / MinGW):
@@ -72,7 +69,7 @@ $ ctest --test-dir build --output-on-failure
 
 D. Tích hợp làm Git Submodule:
 ------------------------------------------------------------------------
-git submodule add https://github.com/TranDucKhai-0/Kinematics_Robot_Delta_3DOF_Library_C extern/kinematics_delta
+git submodule add https://github.com/TranDucKhai-0/Kinematics_Robot_Delta_3DOF_Library_C.git extern/kinematics_delta
 
 Trong `CMakeLists.txt` dự án cha:
 add_subdirectory(extern/kinematics_delta)
@@ -83,8 +80,31 @@ E. Quét và trực quan hóa vùng làm việc (Python):
 $ python3 tools/scan_workspace.py --theta-min -80 --theta-max 45 --tol 1e-3
 $ python3 tools/scan_workspace.py --double --theta-min -80 --theta-max 45
 
+Các cờ CLI hỗ trợ trong `tools/scan_workspace.py`:
+
+- Tham số hình học robot:
+  + `--A`, `--a <mm>`   (mặc định: `60.0`)  : Bán kính đế tĩnh A (`>= 0`).
+  + `--B`, `--b <mm>`   (mặc định: `60.0`)  : Bán kính đế động B (`>= 0`).
+  + `--RF`, `--rf <mm>` (mặc định: `120.0`) : Chiều dài cánh tay chủ động RF (`> 0`).
+  + `--RE`, `--re <mm>` (mặc định: `275.0`) : Chiều dài cánh tay thụ động RE (`> 0`).
+
+- Lưới quét, giới hạn góc & sai số:
+  + `--tol <mm>`        (mặc định: `1e-8`)          : Ngưỡng sai số Euclid tối đa giữa điểm đầu vào và điểm FK trả về (nên dùng `1e-3` khi chạy `float`, `1e-8` khi chạy `--double`).
+  + `--step <mm>`       (mặc định: `10.0`)          : Bước lưới quét theo X, Y, Z.
+  + `--theta-min <deg>` (mặc định: `-90.0`)         : Giới hạn góc khớp nhỏ nhất (độ, phải `< --theta-max`).
+  + `--theta-max <deg>` (mặc định: `90.0`)          : Giới hạn góc khớp lớn nhất (độ).
+  + `--r-max <mm>`      (mặc định: `|A - B|+RF+RE`) : Bán kính trụ quét tối đa.
+  + `--z-min <mm>`      (mặc định: `-(RF + RE)`)    : Cận dưới trục Z của miền quét.
+  + `--z-max <mm>`      (mặc định: `50.0`)          : Cận trên trục Z của miền quét.
+
+- Biên dịch & xuất đồ thị:
+  + `--double`      : Biên dịch và sử dụng bản `double` (`-DKINEMATICS_USE_DOUBLE`, tạo `build/libkinematics_delta_3dof_double.so`); không truyền thì dùng `float`.
+  + `--rebuild`     : Ép biên dịch lại thư viện chia sẻ `.so` từ mã nguồn C.
+  + `--save <path>` : Lưu ảnh đồ thị 2x2 ra tệp (vd: `workspace.png`).
+  + `--no-show`     : Không mở cửa sổ `matplotlib` tương tác (tiện chạy headless hoặc chỉ lưu ảnh).
+
 ------------------------------------------------------------------------
-5. MÔ TẢ API CHÍNH
+MÔ TẢ API CHÍNH
 ------------------------------------------------------------------------
 Kiểu dữ liệu:
 - `kinematics_float_t`: `float` (mặc định) hoặc `double` (khi bật `KINEMATICS_USE_DOUBLE`).
