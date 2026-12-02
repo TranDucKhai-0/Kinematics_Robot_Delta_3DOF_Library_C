@@ -65,12 +65,12 @@ kinematics_error_code_t kinematics_delta_3dof_inverse_kinematics(const float A,
         j[1][1] = 0.0f;
         j[1][2] = P_i[2] - (H / d) * vector[1]; // z2
 
-        // CHọn nghiệm lớn hơn
-        const float xGreater = fmaxf(j[0][0], j[1][0]);
+        // Chọn nghiệm có tọa độ x lớn hơn (khớp khuỷu hướng ra ngoài)
+        const int8_t idx = (j[0][0] >= j[1][0]) ? 0 : 1;
 
-        // chọn nghiệm thỏa điều kiện (x > A) và (z <= 0) hoặc (z >= 0) tùy thuộc vào cấu hình cánh tay
-        if (xGreater > A)
-            *thetaTarget[i] = atan2f(j[0][2], xGreater - A);
+        // Chọn nghiệm thỏa điều kiện (x > A)
+        if (j[idx][0] > A)
+            *thetaTarget[i] = atan2f(j[idx][2], j[idx][0] - A);
         else
             return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
 
