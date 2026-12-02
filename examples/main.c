@@ -1,5 +1,6 @@
 #include <kinematics_delta_3dof.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 int main(void)
 {
@@ -30,7 +31,7 @@ int main(void)
     if (ik_err != KINEMATICS_ERROR_NONE)
     {
         printf("Loi IK! Ma loi: %d\n", (int)ik_err);
-        return -1;
+        return EXIT_FAILURE;
     }
 
     printf("-> Ket qua goc khop tinh duoc (Degree):\n");
@@ -52,7 +53,7 @@ int main(void)
     if (fk_err != KINEMATICS_ERROR_NONE)
     {
         printf("Loi FK! Ma loi: %d\n", (int)fk_err);
-        return -1;
+        return EXIT_FAILURE;
     }
 
     printf("-> Ket qua toa do thuc te thu ve:\n");
@@ -61,5 +62,5 @@ int main(void)
     printf("   Z = %.6f mm\n", (double)out_z);
 
     printf("\n=== HOAN THANH VI DU ===\n");
-    return 0;
+    return EXIT_SUCCESS;
 }
