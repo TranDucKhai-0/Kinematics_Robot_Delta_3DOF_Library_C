@@ -40,60 +40,39 @@ kinematics_error_code_t kinematics_delta_3dof_inverse_kinematics(const kinematic
     const kinematics_float_t RE2 = sqr(reVal);
 
     kinematics_float_t thetaTemp[3];
-    kinematics_float_t pointEi[3] = {xVal, yVal, zVal};
 
     for (int8_t i = 0; i < 3; i++)
     {
-        _Passive_Rotation(xVal, yVal, zVal, _ANGLE_ARM[i], &pointEi[0], &pointEi[1], &pointEi[2]); // Xoay điểm Eo mục tiêu (End-effector) về hệ tọa độ local của cánh tay thứ i
+        kinematics_float_t ex, ey;
+        _Passive_Rotation(xVal, yVal, _ANGLE_ARM[i], &ex, &ey); // Xoay điểm Eo mục tiêu (End-effector) về hệ tọa độ local của cánh tay thứ i
 
-        pointEi[0] += bVal; // Tọa độ Ei tại từng cánh tay
-
-        const kinematics_float_t d = KINEMATICS_SQRT(sqr(pointEi[0] - aVal) + sqr(pointEi[2]));
+        const kinematics_float_t dx = ex + bVal - aVal;
+        const kinematics_float_t d2 = sqr(dx) + sqr(zVal);
+        const kinematics_float_t d = KINEMATICS_SQRT(d2);
         // Kiểm tra khoảng cách hợp lệ (tránh chia cho 0)
         if (d < KF(1e-6))
             return KINEMATICS_ERROR_DIVIDE_BY_ZERO;
 
         // Tính toán giao điểm giữa hình cầu (cánh tay dưới re) và vòng tròn (cánh tay trên rf)
-        const kinematics_float_t p = (RF2 - RE2 + sqr(pointEi[1]) + sqr(d)) / (2 * d);
-        // check
+        const kinematics_float_t p = (RF2 - RE2 + sqr(ey) + d2) / (2 * d);
         if ((p > rfVal) || (p < -rfVal))
             return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
 
         kinematics_float_t diffSq = RF2 - sqr(p);
         if (diffSq < KF(0.0))
-        {
-            if (diffSq > -KF(1e-6)) // Nếu sai số âm rất nhỏ do số thực, coi như bằng 0
-                diffSq = KF(0.0);
-            else
-                return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
-        }
+            diffSq = KF(0.0);
         const kinematics_float_t H = KINEMATICS_SQRT(diffSq);
 
-        const kinematics_float_t P_i[3] = {aVal + p * (pointEi[0] - aVal) / d,
-                                           KF(0.0),
-                                           p * (pointEi[2]) / d};
+        // Chọn nghiệm khớp khuỷu hướng ra ngoài (x lớn hơn)
+        const kinematics_float_t sign = (zVal <= KF(0.0)) ? KF(1.0) : KF(-1.0);
+        const kinematics_float_t invD = KF(1.0) / d;
+        const kinematics_float_t jxRel = (p * dx - sign * H * zVal) * invD;
+        const kinematics_float_t jz = (p * zVal + sign * H * dx) * invD;
 
-        // Vector vuông góc để tìm 2 nghiệm giao điểm
-        const kinematics_float_t vector[2] = {-pointEi[2], pointEi[0] - aVal};
-
-        kinematics_float_t j[2][3]; // Hai nghiệm giao điểm (x1, y1, z1) và (x2, y2, z2)
-
-        j[0][0] = P_i[0] + (H / d) * vector[0]; // x1
-        j[0][1] = KF(0.0);
-        j[0][2] = P_i[2] + (H / d) * vector[1]; // z1
-
-        j[1][0] = P_i[0] - (H / d) * vector[0]; // x2
-        j[1][1] = KF(0.0);
-        j[1][2] = P_i[2] - (H / d) * vector[1]; // z2
-
-        // Chọn nghiệm có tọa độ x lớn hơn (khớp khuỷu hướng ra ngoài)
-        const int8_t idx = (j[0][0] >= j[1][0]) ? 0 : 1;
-
-        // Chọn nghiệm thỏa điều kiện (x > A)
-        if (j[idx][0] > aVal)
-            thetaTemp[i] = rad2deg(KINEMATICS_ATAN2(j[idx][2], j[idx][0] - aVal)); // Chuyển đổi từ radian sang độ
-        else
+        if (jxRel <= KF(0.0))
             return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
+
+        thetaTemp[i] = rad2deg(KINEMATICS_ATAN2(jz, jxRel)); // Chuyển đổi từ radian sang độ
     }
 
     *theta1 = thetaTemp[0];
@@ -143,36 +122,31 @@ kinematics_error_code_t kinematics_delta_3dof_forward_kinematics(const kinematic
         deg2rad(t2),
         deg2rad(t3)};
 
-    // Biến chứa tọa độ của các khớp nối trong hệ trục cục bộ và global
-    kinematics_float_t jLocalVirtual[3][3];
+    // Biến chứa tọa độ của các khớp nối trong hệ trục global
     kinematics_float_t jGlobal[3][3];
+    const kinematics_float_t abDiff = aVal - bVal;
 
     // Tính vị trí của các khớp nối trong hệ trục cục bộ của từng arm
     for (int8_t i = 0; i < 3; i++)
     {
-        kinematics_float_t sinVal, cosVal;
-
-        // Dùng sincosf để tối ưu hiệu suất
-        _kinematics_sincosf(thetaArray[i], &sinVal, &cosVal);
-
-        jLocalVirtual[i][0] = aVal + rfVal * cosVal - bVal; // x
-        jLocalVirtual[i][1] = KF(0.0); // y
-        jLocalVirtual[i][2] = rfVal * sinVal; // z
+        const kinematics_float_t xLocal = abDiff + rfVal * KINEMATICS_COS(thetaArray[i]);
+        jGlobal[i][2] = rfVal * KINEMATICS_SIN(thetaArray[i]);
 
         // Xoay hệ trục từng arm ngược về hệ global
-        _Passive_Rotation(jLocalVirtual[i][0], jLocalVirtual[i][1], jLocalVirtual[i][2], -_ANGLE_ARM[i],
-                          &jGlobal[i][0], &jGlobal[i][1], &jGlobal[i][2]);
+        _Passive_Rotation(xLocal, KF(0.0), -_ANGLE_ARM[i], &jGlobal[i][0], &jGlobal[i][1]);
     }
+
+    const kinematics_float_t j0Norm2 = sqr(jGlobal[0][0]) + sqr(jGlobal[0][2]);
 
     const kinematics_float_t A1 = 2 * (jGlobal[0][0] - jGlobal[1][0]);
     const kinematics_float_t B1 = 2 * (jGlobal[1][1]);
     const kinematics_float_t C1 = 2 * (jGlobal[0][2] - jGlobal[1][2]);
-    const kinematics_float_t D1 = sqr(jGlobal[0][0]) - sqr(jGlobal[1][0]) - sqr(jGlobal[1][1]) + sqr(jGlobal[0][2]) - sqr(jGlobal[1][2]);
+    const kinematics_float_t D1 = -j0Norm2 + sqr(jGlobal[1][0]) + sqr(jGlobal[1][1]) + sqr(jGlobal[1][2]);
 
     const kinematics_float_t A2 = 2 * (jGlobal[0][0] - jGlobal[2][0]);
     const kinematics_float_t B2 = 2 * (jGlobal[2][1]);
     const kinematics_float_t C2 = 2 * (jGlobal[0][2] - jGlobal[2][2]);
-    const kinematics_float_t D2 = sqr(jGlobal[0][0]) - sqr(jGlobal[2][0]) - sqr(jGlobal[2][1]) + sqr(jGlobal[0][2]) - sqr(jGlobal[2][2]);
+    const kinematics_float_t D2 = -j0Norm2 + sqr(jGlobal[2][0]) + sqr(jGlobal[2][1]) + sqr(jGlobal[2][2]);
 
     const kinematics_float_t denom = A1 * B2 - A2 * B1;
     // Kiểm tra mẫu số (tránh chia cho 0)
@@ -199,8 +173,8 @@ kinematics_error_code_t kinematics_delta_3dof_forward_kinematics(const kinematic
             return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
     }
 
-    // Chọn nghiệm z thấp hơn (Robot Delta hướng xuống - mặc định)
-    const kinematics_float_t z0 = KINEMATICS_FMIN((-c + KINEMATICS_SQRT(delta)) / (2 * b), (-c - KINEMATICS_SQRT(delta)) / (2 * b));
+    // Chọn nghiệm z thấp hơn (b >= 1 > 0 nên nghiệm trừ luôn nhỏ hơn)
+    const kinematics_float_t z0 = (-c - KINEMATICS_SQRT(delta)) / (2 * b);
 
     *x = A0 + B0 * z0;
     *y = C0 + D0 * z0;

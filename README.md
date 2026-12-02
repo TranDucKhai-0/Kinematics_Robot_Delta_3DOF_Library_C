@@ -40,7 +40,6 @@ LƯU Ý HÌNH HỌC
 - Tham số hình học yêu cầu: `A >= 0`, `B >= 0`, `RF > 0`, `RE > 0`, `A >= B`.
   Trong đó `A` là bán kính từ tâm đế tĩnh tới khớp xoay chủ động, `B` là
   bán kính từ tâm đế động tới khớp cầu thụ động.
-- Khuyến nghị nên thiết kế cơ khí `A = B` để đạt sai số giữa IK và FK thấp nhất
 
 ------------------------------------------------------------------------
 HƯỚNG DẪN BIÊN DỊCH VÀ TÍCH HỢP
