@@ -9,6 +9,7 @@
 #define KF(x) ((kinematics_float_t)(x))
 
 #if defined(KINEMATICS_USE_DOUBLE)
+#define KINEMATICS_EPS_SCALE KF(1e-12)
 #ifndef KINEMATICS_SQRT
 #define KINEMATICS_SQRT(x) sqrt(x)
 #endif
@@ -25,6 +26,7 @@
 #define KINEMATICS_FABS(x) fabs(x)
 #endif
 #else
+#define KINEMATICS_EPS_SCALE KF(1e-6)
 #ifndef KINEMATICS_SQRT
 #define KINEMATICS_SQRT(x) sqrtf(x)
 #endif
