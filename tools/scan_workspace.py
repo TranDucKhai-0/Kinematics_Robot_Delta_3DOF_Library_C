@@ -12,23 +12,25 @@ import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC_CORE = REPO_ROOT / "src" / "kinematics_core.c"
-SRC_MATH = REPO_ROOT / "src" / "kinematics_math.c"
+SRC_MATH = REPO_ROOT / "src" / "kinematics_math.h"
 INC_HEADER = REPO_ROOT / "include" / "kinematics_delta_3dof.h"
 LIB_PATH = REPO_ROOT / "build" / "libkinematics_delta_3dof.so"
+LIB_PATH_DOUBLE = REPO_ROOT / "build" / "libkinematics_delta_3dof_double.so"
 
 KINEMATICS_ERROR_NONE = 0
 
 
-def ensure_library(rebuild: bool = False) -> ctypes.CDLL:
+def ensure_library(rebuild: bool = False, use_double: bool = False) -> tuple[ctypes.CDLL, type]:
     """Compile the C library into a shared object if needed and bind FK/IK functions."""
+    lib_path = LIB_PATH_DOUBLE if use_double else LIB_PATH
     sources = [SRC_CORE, SRC_MATH, INC_HEADER]
-    needs_build = rebuild or not LIB_PATH.exists()
+    needs_build = rebuild or not lib_path.exists()
     if not needs_build:
-        lib_mtime = LIB_PATH.stat().st_mtime
+        lib_mtime = lib_path.stat().st_mtime
         needs_build = any(src.stat().st_mtime > lib_mtime for src in sources)
 
     if needs_build:
-        LIB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        lib_path.parent.mkdir(parents=True, exist_ok=True)
         cmd = [
             "gcc",
             "-std=c99",
@@ -37,18 +39,25 @@ def ensure_library(rebuild: bool = False) -> ctypes.CDLL:
             "-Wextra",
             "-shared",
             "-fPIC",
-            f"-I{REPO_ROOT / 'include'}",
-            str(SRC_CORE),
-            "-lm",
-            "-o",
-            str(LIB_PATH),
         ]
+        if use_double:
+            cmd.append("-DKINEMATICS_USE_DOUBLE")
+        cmd.extend(
+            [
+                f"-I{REPO_ROOT / 'include'}",
+                str(SRC_CORE),
+                "-lm",
+                "-o",
+                str(lib_path),
+            ]
+        )
         subprocess.run(cmd, check=True)
 
-    lib = ctypes.CDLL(str(LIB_PATH))
+    lib = ctypes.CDLL(str(lib_path))
 
-    float_ptr = ctypes.POINTER(ctypes.c_float)
-    argtypes = [ctypes.c_float] * 7 + [float_ptr, float_ptr, float_ptr]
+    ctype = ctypes.c_double if use_double else ctypes.c_float
+    float_ptr = ctypes.POINTER(ctype)
+    argtypes = [float_ptr] * 10
 
     lib.kinematics_delta_3dof_inverse_kinematics.argtypes = argtypes
     lib.kinematics_delta_3dof_inverse_kinematics.restype = ctypes.c_int
@@ -56,11 +65,12 @@ def ensure_library(rebuild: bool = False) -> ctypes.CDLL:
     lib.kinematics_delta_3dof_forward_kinematics.argtypes = argtypes
     lib.kinematics_delta_3dof_forward_kinematics.restype = ctypes.c_int
 
-    return lib
+    return lib, ctype
 
 
 def scan_workspace(
     lib: ctypes.CDLL,
+    ctype: type,
     A: float,
     B: float,
     RF: float,
@@ -77,17 +87,21 @@ def scan_workspace(
     ik_fn = lib.kinematics_delta_3dof_inverse_kinematics
     fk_fn = lib.kinematics_delta_3dof_forward_kinematics
 
-    c_A = ctypes.c_float(A)
-    c_B = ctypes.c_float(B)
-    c_RF = ctypes.c_float(RF)
-    c_RE = ctypes.c_float(RE)
+    c_A = ctype(A)
+    c_B = ctype(B)
+    c_RF = ctype(RF)
+    c_RE = ctype(RE)
+    p_A = ctypes.byref(c_A)
+    p_B = ctypes.byref(c_B)
+    p_RF = ctypes.byref(c_RF)
+    p_RE = ctypes.byref(c_RE)
 
-    t1 = ctypes.c_float()
-    t2 = ctypes.c_float()
-    t3 = ctypes.c_float()
-    xf = ctypes.c_float()
-    yf = ctypes.c_float()
-    zf = ctypes.c_float()
+    t1 = ctype()
+    t2 = ctype()
+    t3 = ctype()
+    xf = ctype()
+    yf = ctype()
+    zf = ctype()
 
     p_t1, p_t2, p_t3 = ctypes.byref(t1), ctypes.byref(t2), ctypes.byref(t3)
     p_xf, p_yf, p_zf = ctypes.byref(xf), ctypes.byref(yf), ctypes.byref(zf)
@@ -108,16 +122,19 @@ def scan_workspace(
 
     for x in xs:
         x_sq = float(x * x)
+        cx = ctype(float(x))
+        p_cx = ctypes.byref(cx)
         for y in ys:
             if x_sq + float(y * y) > r_max_sq:
                 continue
-            cx = ctypes.c_float(float(x))
-            cy = ctypes.c_float(float(y))
+            cy = ctype(float(y))
+            p_cy = ctypes.byref(cy)
             for z in zs:
                 total_scanned += 1
-                cz = ctypes.c_float(float(z))
+                cz = ctype(float(z))
+                p_cz = ctypes.byref(cz)
 
-                if ik_fn(c_A, c_B, c_RF, c_RE, cx, cy, cz, p_t1, p_t2, p_t3) != KINEMATICS_ERROR_NONE:
+                if ik_fn(p_A, p_B, p_RF, p_RE, p_cx, p_cy, p_cz, p_t1, p_t2, p_t3) != KINEMATICS_ERROR_NONE:
                     continue
                 ik_valid += 1
 
@@ -129,7 +146,7 @@ def scan_workspace(
                     continue
                 angle_valid += 1
 
-                if fk_fn(c_A, c_B, c_RF, c_RE, t1, t2, t3, p_xf, p_yf, p_zf) != KINEMATICS_ERROR_NONE:
+                if fk_fn(p_A, p_B, p_RF, p_RE, p_t1, p_t2, p_t3, p_xf, p_yf, p_zf) != KINEMATICS_ERROR_NONE:
                     continue
 
                 err = math.sqrt(
@@ -167,6 +184,7 @@ def print_summary(args: argparse.Namespace, r_max: float, z_min: float, z_max: f
 
     print("=== KẾT QUẢ SCAN KHÔNG GIAN LÀM VIỆC DELTA 3-DOF ===")
     print(f"Tham số robot : A={args.A} mm, B={args.B} mm, RF={args.RF} mm, RE={args.RE} mm")
+    print(f"Kiểu số thực  : {'double' if args.double else 'float'}")
     print(f"Miền scan     : R <= {r_max:.2f} mm, Z in [{z_min:.2f}, {z_max:.2f}] mm, step={args.step} mm")
     print(f"Giới hạn góc  : [{args.theta_min:.1f}, {args.theta_max:.1f}] deg")
     print(f"Ngưỡng sai số : < {args.tol:.2e} mm")
@@ -219,7 +237,8 @@ def plot_workspace(args: argparse.Namespace, res: dict) -> None:
     fig.suptitle(
         f"Delta 3-DOF Workspace (A={args.A}, B={args.B}, RF={args.RF}, RE={args.RE} mm | "
         f"theta=[{args.theta_min:g},{args.theta_max:g}]°, step={args.step} mm, "
-        f"tol<{args.tol:.1e} mm, accepted={len(pts)}/{len(valid_errs)})",
+        f"tol<{args.tol:.1e} mm, accepted={len(pts)}/{len(valid_errs)}) | "
+        f"{'double' if args.double else 'float'}",
         fontsize=12,
         fontweight="bold",
     )
@@ -237,7 +256,8 @@ def plot_workspace(args: argparse.Namespace, res: dict) -> None:
         ax_xy.scatter(pts[:, 0], pts[:, 1], c=pts[:, 2], cmap="viridis", s=6, alpha=0.6)
         ax_xz.scatter(pts[:, 0], pts[:, 2], c=pts[:, 1], cmap="coolwarm", s=6, alpha=0.6)
     else:
-        msg = f"0 diem dat nguong < {args.tol:.1e} mm\n(float32 ULP ~ 1e-5 mm)\nThu --tol 1e-3 de xem vung lam viec"
+        precision_note = "double ~ 1e-9 mm" if args.double else "float32 ULP ~ 1e-5 mm"
+        msg = f"0 diem dat nguong < {args.tol:.1e} mm\n({precision_note})\nThu --tol 1e-3 de xem vung lam viec"
         for ax in (ax3d, ax_xy, ax_xz):
             ax.text(0.5, 0.5, msg, ha="center", va="center", transform=ax.transAxes, fontsize=10, color="crimson")
 
@@ -262,10 +282,10 @@ def plot_workspace(args: argparse.Namespace, res: dict) -> None:
     ax_hist.set_xlabel("log10(error [mm])")
     ax_hist.set_ylabel("Point count")
     if len(valid_errs) > 0:
-        clipped = np.maximum(valid_errs, 1e-12)
+        clipped = np.maximum(valid_errs, 1e-16)
         log_errs = np.log10(clipped)
         ax_hist.hist(log_errs, bins=50, color="steelblue", edgecolor="white", alpha=0.85)
-        ax_hist.axvline(math.log10(max(args.tol, 1e-12)), color="crimson", linestyle="--", linewidth=1.8, label=f"tol = {args.tol:.1e}")
+        ax_hist.axvline(math.log10(max(args.tol, 1e-16)), color="crimson", linestyle="--", linewidth=1.8, label=f"tol = {args.tol:.1e}")
         ax_hist.legend()
     ax_hist.grid(True, linestyle="--", alpha=0.4)
 
@@ -299,6 +319,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--save", type=str, default=None, help="Save plot image to path (e.g. workspace.png)")
     parser.add_argument("--no-show", action="store_true", help="Do not open interactive matplotlib window")
     parser.add_argument("--rebuild", action="store_true", help="Force recompiling the shared C library")
+    parser.add_argument("--double", action="store_true", help="Build and use the double-precision library (-DKINEMATICS_USE_DOUBLE)")
     return parser.parse_args()
 
 
@@ -315,9 +336,10 @@ def main() -> None:
     z_min = args.z_min if args.z_min is not None else -(args.RF + args.RE)
     z_max = args.z_max if args.z_max is not None else 50.0
 
-    lib = ensure_library(rebuild=args.rebuild)
+    lib, ctype = ensure_library(rebuild=args.rebuild, use_double=args.double)
     res = scan_workspace(
         lib,
+        ctype,
         args.A,
         args.B,
         args.RF,
