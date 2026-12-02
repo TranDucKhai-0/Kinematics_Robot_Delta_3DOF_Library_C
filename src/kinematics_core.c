@@ -35,7 +35,7 @@ kinematics_error_code_t kinematics_delta_3dof_inverse_kinematics(const float A,
         // Tính toán giao điểm giữa hình cầu (cánh tay dưới re) và vòng tròn (cánh tay trên rf)
         const float p = (RF2 - RE2 + sqr(pointEi[1]) + sqr(d)) / (2 * d);
         // check
-        if ((p > RF) || (p < 0))
+        if ((p > RF) || (p < -RF))
             return KINEMATICS_ERROR_OUT_OF_WORKSPACE;
 
         float diffSq = RF2 - sqr(p);
