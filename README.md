@@ -16,8 +16,6 @@ CẤU TRÚC THƯ MỤC DỰ ÁN
   └── kinematics_math.h        : Các hàm/macro toán học nội bộ.
 - examples/
   └── main.c                   : Chương trình mẫu gọi IK -> FK.
-- tests/
-  └── test_kinematics.c        : Bộ unit test C kiểm tra API & độ chính xác.
 - tools/
   └── scan_workspace.py        : Script Python quét và vẽ vùng làm việc 3D.
 - CMakeLists.txt               : Cấu hình build CMake chuẩn.
@@ -55,26 +53,20 @@ $ ./main_demo
 $ gcc -std=c99 -O2 -DKINEMATICS_USE_DOUBLE -Iinclude src/kinematics_core.c examples/main.c -lm -o main_demo_double
 $ ./main_demo_double
 
-B. Chạy Unit Test bằng GCC:
-------------------------------------------------------------------------
-$ gcc -std=c99 -O2 -Wall -Wextra -Iinclude src/kinematics_core.c tests/test_kinematics.c -lm -o test_f && ./test_f
-$ gcc -std=c99 -O2 -Wall -Wextra -DKINEMATICS_USE_DOUBLE -Iinclude src/kinematics_core.c tests/test_kinematics.c -lm -o test_d && ./test_d
-
-C. Tích hợp bằng CMake:
+B. Tích hợp bằng CMake:
 ------------------------------------------------------------------------
 $ cmake -B build -DKINEMATICS_USE_DOUBLE=OFF
 $ cmake --build build
-$ ctest --test-dir build --output-on-failure
 
-D. Tích hợp làm Git Submodule:
+C. Tích hợp làm Git Submodule:
 ------------------------------------------------------------------------
 git submodule add https://github.com/TranDucKhai-0/Kinematics_Robot_Delta_3DOF_Library_C.git extern/kinematics_delta
 
 Trong `CMakeLists.txt` dự án cha:
 add_subdirectory(extern/kinematics_delta)
-target_link_libraries(<target_cua_ban> PRIVATE kinematics_delta)
+target_link_libraries(<target_cua_ban> PRIVATE kinematics_delta::kinematics_delta)
 
-E. Quét và trực quan hóa vùng làm việc (Python):
+D. Quét và trực quan hóa vùng làm việc (Python):
 ------------------------------------------------------------------------
 $ python3 tools/scan_workspace.py --theta-min -80 --theta-max 45 --tol 1e-3
 $ python3 tools/scan_workspace.py --double --theta-min -80 --theta-max 45
@@ -149,3 +141,7 @@ Chi tiết cơ sở toán học xem tại Chương 2 của tài liệu:
 6. BẢN QUYỀN VÀ GIẤY PHÉP (LICENSE)
 ------------------------------------------------------------------------
 Dự án được phát hành theo giấy phép MIT License. Xem chi tiết tại tệp [LICENSE](LICENSE).
+
+
+
+Cuối cùng, hi vọng thư viện này có thể giúp ít cho bạn. Trân trọng!
