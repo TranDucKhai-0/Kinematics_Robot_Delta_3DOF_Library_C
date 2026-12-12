@@ -7,7 +7,7 @@ học Nghịch (Inverse Kinematics - IK) cho Robot Delta 3 bậc tự do (3-DOF)
 Phù hợp cho cả hệ thống nhúng (STM32, Arduino, ESP32) lẫn máy tính (PC).
 
 ------------------------------------------------------------------------
-CẤU TRÚC THƯ MỤC DỰ ÁN
+1. CẤU TRÚC THƯ MỤC DỰ ÁN
 ------------------------------------------------------------------------
 - include/
   └── kinematics_delta_3dof.h  : Header công khai của thư viện.
@@ -21,7 +21,7 @@ CẤU TRÚC THƯ MỤC DỰ ÁN
 - CMakeLists.txt               : Cấu hình build CMake chuẩn.
 
 ------------------------------------------------------------------------
-CỜ BIÊN DỊCH TÙY CHỌN (COMPILE-TIME FLAGS)
+2. CỜ BIÊN DỊCH TÙY CHỌN (COMPILE-TIME FLAGS)
 ------------------------------------------------------------------------
 - Mặc định: thư viện dùng `float` (`kinematics_float_t = float`), tối ưu
   cho MCU có FPU đơn (sai số khép vòng IK -> FK cỡ `1e-3` ~ `1e-4` mm).
@@ -33,14 +33,15 @@ cho cả file nguồn thư viện (`src/kinematics_core.c`) và mã nguồn gọ
 thư viện để khớp kiểu `kinematics_float_t`.
 
 ------------------------------------------------------------------------
-LƯU Ý HÌNH HỌC
+3. LƯU Ý HÌNH HỌC
 ------------------------------------------------------------------------
 - Tham số hình học yêu cầu: `A >= 0`, `B >= 0`, `RF > 0`, `RE > 0`, `A >= B`.
   Trong đó `A` là bán kính từ tâm đế tĩnh tới khớp xoay chủ động, `B` là
   bán kính từ tâm đế động tới khớp cầu thụ động.
+- Quy ước hệ quy chiếu được mô tả chi tiết trong tài liệu docs/
 
 ------------------------------------------------------------------------
-HƯỚNG DẪN BIÊN DỊCH VÀ TÍCH HỢP
+4. HƯỚNG DẪN BIÊN DỊCH VÀ TÍCH HỢP
 ------------------------------------------------------------------------
 
 A. Biên dịch thủ công bằng GCC (Linux / macOS / MinGW):
@@ -95,7 +96,7 @@ Các cờ CLI hỗ trợ trong `tools/scan_workspace.py`:
   + `--no-show`     : Không mở cửa sổ `matplotlib` tương tác (tiện chạy headless hoặc chỉ lưu ảnh).
 
 ------------------------------------------------------------------------
-MÔ TẢ API CHÍNH
+5. MÔ TẢ API CHÍNH
 ------------------------------------------------------------------------
 Kiểu dữ liệu:
 - `kinematics_float_t`: `float` (mặc định) hoặc `double` (khi bật `KINEMATICS_USE_DOUBLE`).
@@ -134,14 +135,10 @@ kinematics_error_code_t kinematics_delta_3dof_forward_kinematics(
 
 3. Tài liệu tham khảo:
 ---------------------------------------------------
-Chi tiết cơ sở toán học xem tại Chương 2 của tài liệu:
-`docs/Final_Trần Đức Khải_Nghiên Cứu Và Thiết Kế Robot Song Song Delta 3DOF.pdf`.
+Chi tiết cơ sở toán học xem tại tài liệu:
+`docs/Động học robot 3dof chuyển động quay.pdf`.
 
 ------------------------------------------------------------------------
 6. BẢN QUYỀN VÀ GIẤY PHÉP (LICENSE)
 ------------------------------------------------------------------------
 Dự án được phát hành theo giấy phép MIT License. Xem chi tiết tại tệp [LICENSE](LICENSE).
-
-
-
-Cuối cùng, hi vọng thư viện này có thể giúp ít cho bạn. Trân trọng!
